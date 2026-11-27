@@ -90,10 +90,13 @@ set PATH=%PATH%;c:\msys64\usr\bin
 
 ## Building
 
-Two main files need to be built:
+The build produces three artifacts:
 
-- The main .aar file, which contains the backend Kotlin code, web assets, and
-Anki backend code compiled for Android.
+- The backend API .jar in `rsdroid/build/libs`, published as `anki-backend-core`,
+which contains the backend Kotlin code and generated Protocol Buffer classes.
+- The Android .aar in `rsdroid-android/build/outputs/aar`, which contains the SQLite
+adapter, web assets, and Anki backend code compiled for Android. Its published
+Maven metadata declares an API dependency on the backend API artifact.
 - A .jar that contains the backend code compiled for the host platform, for use
 with Robolectric unit tests.
 
@@ -154,10 +157,12 @@ in the AnkiDroid repo, and add the following line:
 local_backend=true
 ```
 
-Check `Anki-AndroidBackend/gradle.properties`'s `BACKEND_VERSION` and
-`Anki-Android/build.gradle`'s `ext.ankidroid_backend_version`. Both variables
-should have the same value. If it is not the case, you must edit Anki-Android's
-one.
+The local dependency configuration in AnkiDroid must include both
+`rsdroid/build/libs/rsdroid.jar` and
+`rsdroid-android/build/outputs/aar/rsdroid-android-release.aar`.
+
+Ensure `VERSION_NAME` in this repository's `gradle.properties` matches
+`ankiBackend` in AnkiDroid's `gradle/libs.versions.toml`.
 
 After making the change, you should be able to build and run the project on an x86_64
 emulator/device (arm64 on M1 Macs), and run unit tests.
@@ -209,7 +214,25 @@ the repository.
 1. Head over to the main `Anki-Android` repository and update the
 `AnkiDroid/build.gradle` file there to adopt the new backend version once it
 shows up in
-https://repo1.maven.org/maven2/io/github/david-allison/anki-android-backend/
+https://repo1.maven.org/maven2/io/github/david-allison/anki-backend-android/
+
+## test library copies
+
+> [!WARNING] 
+> The original library and up to 5 copies of the test library are persisted on disk
+> **per version of the test library**. It is the responsibility of the 
+> calling project to warn about these files. They are not automatically 
+> cleaned up.
+
+`rsdroid-testing` extracts the backend library to `java.io.tmpdir`.
+Copies are kept alongside the original:
+
+```
+librsdroid-<sha1>.dylib      the extracted library
+librsdroid-<sha1>-1.dylib    a copy of the library, created if a second classloader requires it 
+```
+
+See [ClassLoaderLibraryCopy.kt](rsdroid-testing/src/main/java/net/ankiweb/rsdroid/testing/ClassLoaderLibraryCopy.kt) for details.
 
 ## Architecture
 
